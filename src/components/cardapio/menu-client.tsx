@@ -4,6 +4,7 @@ import { SearchIcon, SearchXIcon, UtensilsIcon } from 'lucide-react'
 import { BOTAO_ESTADO, Estado } from '@/components/estado'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Categoria, Loja, Produto } from '@/lib/types'
+import { totalDoPedido } from '@/lib/total-do-pedido'
 import { BarraPedido } from './barra-pedido'
 import { Cabecalho } from './cabecalho'
 import { CartaoProduto } from './cartao-produto'
@@ -114,8 +115,9 @@ export function MenuClient({ loja, categorias, produtos }: Props) {
         const produto = produtos.find((p) => p.id === id)
         return produto ? [{ produto, qtd }] : []
     })
-    const totalItens = itens.reduce((soma, item) => soma + item.qtd, 0)
-    const total = itens.reduce((soma, item) => soma + item.produto.preco_centavos * item.qtd, 0)
+    const { quantidade: totalItens, total } = totalDoPedido(
+        itens.map(({ produto, qtd }) => ({ preco_centavos: produto.preco_centavos, qtd })),
+    )
 
     const adicionar = (id: string) => setCarrinho((c) => ({ ...c, [id]: (c[id] ?? 0) + 1 }))
     const remover = (id: string) =>
