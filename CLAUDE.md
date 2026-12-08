@@ -18,6 +18,11 @@ Idioma de UI, commits, PRs e issues: português do Brasil.
 - Dev: `pnpm dev` | Build: `pnpm build` | Start: `pnpm start`
 - Lint: `pnpm lint` | Tipos: `pnpm exec tsc --noEmit`
 - Testes: `pnpm test` (= `node --test "src/**/*.test.ts"`, Node puro, sem Jest/Vitest)
+- Um teste só: `node --test src/lib/reordenar.test.ts` (`--test-name-pattern="trecho"` roda um caso)
+- Teste de SQL de pedidos (`src/lib/pedidos-sql.test.ts`): só roda com `TESTE_SUPABASE_URL=http://127.0.0.1:54321` e
+  `TESTE_SUPABASE_ANON_KEY` (de `npx supabase status`); sem elas o arquivo é pulado e o `pnpm test` passa sem exercitar
+  o SQL. Cada rodada deixa pedidos no banco local: depois `npx supabase db reset --local` e `pnpm seed:admin` com as
+  variáveis locais (o reset apaga o admin; o `seed.sql` só cria a loja demo e o `demo@cardap.io`)
 - Seed do admin: `pnpm seed:admin` (lê `.env.local`; recusa Supabase que não seja local sem `--producao`)
 - Supabase local (Docker): `npx supabase start | stop | db reset --local | migration up --local`
 - Produção: `npx supabase db push --linked` (só com aval explícito do dono do projeto)
@@ -29,6 +34,8 @@ Idioma de UI, commits, PRs e issues: português do Brasil.
 - `src/components` componentes compartilhados; `components/cardapio` é a árvore pública
 - `src/lib` regras puras e testadas (`preco`, `reordenar`, `cor-da-loja`, `credenciais`, `cifra-senha`...)
 - `src/lib/validacao` schemas zod; `src/lib/supabase` clientes (`server`, `client`, `middleware`, `admin`)
+- Pedidos: `src/app/[slug]/actions.ts` (`criarPedido`: zod + RPC `criar_pedido`), `src/lib/limites-pedido.ts` (limites sem
+  zod, espelham a migration), `total-do-pedido.ts` (total só para exibir) e `erros-pedido.ts` (chave do erro -> mensagem)
 - `src/lib/pdf` HTML autossuficiente do PDF (`templates/` com os 4 modelos + `comum.ts`, `modelos.ts` lista leve que a
   interface importa, `fatiar.ts` corte em páginas do fallback, `fontes/` WOFF2 versionadas, `renderizar.ts`)
 - `src/app/painel/divulgar` link, QR (SVG na tela e PNG para baixar) e PDF (`acoes-pdf.tsx`, rota `pdf/route.ts`,
@@ -81,12 +88,23 @@ Idioma de UI, commits, PRs e issues: português do Brasil.
   a prévia. `NotAllowedError` não baixa: o mesmo botão vira "Escolher o aplicativo" (segundo toque). Só baixa se o
   aparelho não compartilha arquivo. Para testar no celular use HTTPS (ex.: `tailscale serve --bg --https=8443
   http://127.0.0.1:3000`; nunca mexa no Funnel da 443 do dono)
+- Celular fora da tailnet: `tailscale funnel --bg --https=8443 http://127.0.0.1:3000` publica o dev server (inclui
+  `/entrar`, `/painel` e `/admin`) na internet; desligue com `tailscale funnel --https=8443 off`. Nunca rode
+  `tailscale cert` dentro do repo: ele grava `.crt` e `.key` na pasta atual
 - PDF, fallback (#16): se o servidor falhar, aparece "Gerar versão simplificada" (só com o toque do lojista).
   `pdf-no-navegador.ts` carrega o HTML da prévia num iframe fora da tela, troca `<img>` com `object-fit` por `div`
   com `background-size` (o html2canvas ignora object-fit), fixa `line-height` e +4px nos `h2` (o html2canvas
   desenha o texto ~4px abaixo) e corta com `fatiarPaginas`. Sai raster, sem texto selecionável
 - Retry do postgrest desligado no servidor (`db: { retry: false }`) para falhar rápido
 - `images.remotePatterns` libera só `/storage/v1/object/public/fotos/**` do host do Supabase
+- Pedidos (#20): `pedidos` e `pedido_itens` (cópia de nome e preço). O pedido só nasce por `criar_pedido(p jsonb)`
+  (security definer, liberada ao anon) e o navegador manda só ids e quantidades: preço, taxa e total são recalculados
+  no banco. O PostgREST espera o corpo `{ p: {...} }`. Erro esperado = exceção `P0001` com chave curta
+  (`produto_indisponivel`, `quantidade_invalida`...). Limites (99 por item, 50 itens, 300 de observação) existem em
+  `limites-pedido.ts` e na migration: mude nos dois
+- Pedidos, acesso: o anon não lê nada direto; o cliente final lê só por `pedido_publico(codigo)` (sem telefone nem
+  endereço). O dono tem RLS por loja e `UPDATE` só da coluna `status`; o trigger barra transição inválida
+  (`transicao_invalida`), inclusive em UPDATE direto. O número do pedido vem de `lojas.ultimo_numero_pedido`, sob lock
 
 ## 7. O que NÃO fazer
 - Nunca rodar nada contra produção sem aval: `.env.local` aponta para o Supabase de PRODUÇÃO. Para testes,
@@ -113,3 +131,5 @@ Idioma de UI, commits, PRs e issues: português do Brasil.
 - v0.4.0: falta validar os 4 modelos com um lojista real (#18) e testar o fallback com o Chromium derrubado de
   propósito (`CHROME_PATH` inválido) no painel (#16). Teste de hospedagem do Chromium (#17) está na v1.0.
 - Compacto (2 colunas) pode ter corte seco no fallback quando as colunas não têm ponto de corte em comum.
+- v0.5.0: a #20 não tem tela (nenhum componente chama `criarPedido` ainda); o checkout é a #19. Mínimo, taxa e bairro
+  (#49) e horário e pausa (#50) entram por `create or replace` de `criar_pedido`.
