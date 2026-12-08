@@ -24,3 +24,15 @@ export type Produto = {
     foto_url: string | null
     ordem: number
 }
+
+export type StatusPedido = 'em_analise' | 'em_preparo' | 'pronto' | 'saiu_entrega' | 'concluido' | 'cancelado'
+
+// Resposta de `criar_pedido`: o que a tela precisa para mostrar o número e abrir o WhatsApp.
+export type PedidoCriado = {
+    numero: number
+    codigo: string
+    subtotal_centavos: number
+    taxa_entrega_centavos: number
+    total_centavos: number
+    whatsapp: string
+}
